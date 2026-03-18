@@ -82,7 +82,7 @@ class AppController extends ChangeNotifier {
         peers: peers,
         projection: _reducer.project(
           events: events,
-          selfAlias: identity.alias,
+          selfAlias: identity.label,
           selfAuthor: identity.publicKey,
           selfPeerId: identity.peerId,
           peers: peers,
@@ -128,6 +128,131 @@ class AppController extends ChangeNotifier {
       clearError: true,
     );
     notifyListeners();
+  }
+
+  Future<void> updateProfile({
+    required String displayName,
+    required String about,
+  }) async {
+    final identity = _requireIdentity();
+    try {
+      final updatedIdentity = await _identityService.updateProfile(
+        identity: identity,
+        displayName: displayName,
+        about: about,
+      );
+      _state = _state.copyWith(
+        identity: updatedIdentity,
+        projection: _reducer.project(
+          events: _state.events,
+          selfAlias: updatedIdentity.label,
+          selfAuthor: updatedIdentity.publicKey,
+          selfPeerId: updatedIdentity.peerId,
+          peers: _state.peers,
+          relayedMessageIds: _relayedMessageIds,
+          deliveredMessageIds: _deliveredMessageIds,
+        ),
+        clearError: true,
+      );
+      notifyListeners();
+    } catch (error) {
+      _state = _state.copyWith(error: 'Profile update failed: $error');
+      notifyListeners();
+    }
+  }
+
+  Future<void> updatePeerProfile({
+    required String peerId,
+    required String displayName,
+    required String note,
+  }) async {
+    final identity = _requireIdentity();
+    try {
+      final peers = _state.peers
+          .map(
+            (peer) => peer.peerId == peerId
+                ? peer.copyWith(
+                    displayName: displayName.trim().isEmpty ? null : displayName.trim(),
+                    note: note.trim().isEmpty ? null : note.trim(),
+                  )
+                : peer,
+          )
+          .toList(growable: false);
+      await _eventRepository.upsertPeers(peers);
+      _state = _state.copyWith(
+        peers: peers,
+        projection: _reducer.project(
+          events: _state.events,
+          selfAlias: identity.label,
+          selfAuthor: identity.publicKey,
+          selfPeerId: identity.peerId,
+          peers: peers,
+          relayedMessageIds: _relayedMessageIds,
+          deliveredMessageIds: _deliveredMessageIds,
+        ),
+        clearError: true,
+      );
+      notifyListeners();
+    } catch (error) {
+      _state = _state.copyWith(error: 'Peer profile update failed: $error');
+      notifyListeners();
+    }
+  }
+
+  Future<void> createContact({
+    required String peerId,
+    required String displayName,
+    required String note,
+  }) async {
+    final identity = _requireIdentity();
+    final normalizedPeerId = peerId.trim();
+    if (normalizedPeerId.isEmpty) {
+      _state = _state.copyWith(error: 'Peer ID is required.');
+      notifyListeners();
+      return;
+    }
+
+    try {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final existing = _state.peers.where((peer) => peer.peerId == normalizedPeerId).toList();
+      final alias = displayName.trim().isEmpty ? 'Contact-$normalizedPeerId' : displayName.trim();
+      final newContact = (existing.isNotEmpty ? existing.first : null)?.copyWith(
+            alias: alias,
+            displayName: displayName.trim().isEmpty ? null : displayName.trim(),
+            note: note.trim().isEmpty ? null : note.trim(),
+            transport: existing.isNotEmpty ? existing.first.transport : PeerTransport.relay,
+            lastSeen: existing.isNotEmpty ? existing.first.lastSeen : now,
+          ) ??
+          PeerInfo(
+            peerId: normalizedPeerId,
+            alias: alias,
+            lastSeen: now,
+            transport: PeerTransport.relay,
+            displayName: displayName.trim().isEmpty ? null : displayName.trim(),
+            note: note.trim().isEmpty ? null : note.trim(),
+          );
+
+      final peers = _mergePeerLists([newContact], _state.peers);
+      await _eventRepository.upsertPeers(peers);
+      _state = _state.copyWith(
+        peers: peers,
+        projection: _reducer.project(
+          events: _state.events,
+          selfAlias: identity.label,
+          selfAuthor: identity.publicKey,
+          selfPeerId: identity.peerId,
+          peers: peers,
+          relayedMessageIds: _relayedMessageIds,
+          deliveredMessageIds: _deliveredMessageIds,
+        ),
+        composer: _defaultComposer(peers: peers),
+        clearError: true,
+      );
+      notifyListeners();
+    } catch (error) {
+      _state = _state.copyWith(error: 'Create contact failed: $error');
+      notifyListeners();
+    }
   }
 
   Future<void> scanPeers() async {
@@ -219,7 +344,7 @@ class AppController extends ChangeNotifier {
         events: events,
         projection: _reducer.project(
           events: events,
-          selfAlias: identity.alias,
+          selfAlias: identity.label,
           selfAuthor: identity.publicKey,
           selfPeerId: identity.peerId,
           peers: _state.peers,
@@ -293,7 +418,7 @@ class AppController extends ChangeNotifier {
         events: merged,
         projection: _reducer.project(
           events: merged,
-          selfAlias: identity.alias,
+          selfAlias: identity.label,
           selfAuthor: identity.publicKey,
           selfPeerId: identity.peerId,
           peers: peers,
@@ -327,9 +452,9 @@ class AppController extends ChangeNotifier {
     await _eventRepository.upsertPeers(merged);
     _state = _state.copyWith(
       peers: merged,
-      projection: _reducer.project(
-        events: _state.events,
-        selfAlias: identity.alias,
+        projection: _reducer.project(
+          events: _state.events,
+        selfAlias: identity.label,
         selfAuthor: identity.publicKey,
         selfPeerId: identity.peerId,
         peers: merged,
@@ -363,7 +488,7 @@ class AppController extends ChangeNotifier {
         events: merged,
         projection: _reducer.project(
           events: merged,
-          selfAlias: identity.alias,
+          selfAlias: identity.label,
           selfAuthor: identity.publicKey,
           selfPeerId: identity.peerId,
           peers: _state.peers,
@@ -400,14 +525,19 @@ class AppController extends ChangeNotifier {
 
   List<PeerInfo> _mergePeerLists(List<PeerInfo> discovered, List<PeerInfo> existing) {
     final byId = <String, PeerInfo>{
-      for (final peer in existing) '${peer.transport.name}:${peer.peerId}': peer,
+      for (final peer in existing) peer.peerId: peer,
     };
     for (final peer in discovered) {
-      final key = '${peer.transport.name}:${peer.peerId}';
-      final previous = byId[key];
-      byId[key] = peer.copyWith(
+      final previous = byId[peer.peerId];
+      byId[peer.peerId] = peer.copyWith(
         isConnected: previous?.isConnected ?? false,
         lastSyncAt: previous?.lastSyncAt,
+        displayName: previous?.displayName,
+        note: previous?.note,
+        transport: previous?.transport == PeerTransport.relay &&
+                peer.transport != PeerTransport.relay
+            ? peer.transport
+            : (previous?.transport ?? peer.transport),
       );
     }
     final peers = byId.values.toList()..sort((a, b) => b.lastSeen.compareTo(a.lastSeen));

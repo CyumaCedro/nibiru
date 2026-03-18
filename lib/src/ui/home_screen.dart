@@ -15,6 +15,66 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  Future<void> _showProfileEditor(AppState state) async {
+    final identity = state.identity;
+    if (identity == null) {
+      return;
+    }
+    final displayNameController = TextEditingController(text: identity.displayName ?? '');
+    final aboutController = TextEditingController(text: identity.about ?? '');
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Edit profile',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: displayNameController,
+                decoration: const InputDecoration(labelText: 'Display name'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: aboutController,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'About'),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () async {
+                    final navigator = Navigator.of(context);
+                    await widget.controller.updateProfile(
+                      displayName: displayNameController.text,
+                      about: aboutController.text,
+                    );
+                    navigator.pop();
+                  },
+                  child: const Text('Save profile'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _showContactsSheet(AppState state) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -24,6 +84,131 @@ class _HomeScreenState extends State<HomeScreen> {
           peers: state.peers,
           onConnect: widget.controller.connectPeer,
           onSync: widget.controller.syncWithPeer,
+          onEdit: _showPeerEditor,
+          onCreate: _showCreateContactSheet,
+        );
+      },
+    );
+  }
+
+  Future<void> _showCreateContactSheet() async {
+    final peerIdController = TextEditingController();
+    final displayNameController = TextEditingController();
+    final noteController = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'New contact',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: peerIdController,
+                decoration: const InputDecoration(
+                  labelText: 'Peer ID',
+                  hintText: 'abc12345',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: displayNameController,
+                decoration: const InputDecoration(labelText: 'Name'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteController,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Notes'),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () async {
+                    final navigator = Navigator.of(context);
+                    await widget.controller.createContact(
+                      peerId: peerIdController.text,
+                      displayName: displayNameController.text,
+                      note: noteController.text,
+                    );
+                    navigator.pop();
+                  },
+                  child: const Text('Create contact'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showPeerEditor(PeerInfo peer) async {
+    final displayNameController = TextEditingController(text: peer.displayName ?? '');
+    final noteController = TextEditingController(text: peer.note ?? '');
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                peer.alias,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: displayNameController,
+                decoration: const InputDecoration(labelText: 'Remember as'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteController,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Notes'),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () async {
+                    final navigator = Navigator.of(context);
+                    await widget.controller.updatePeerProfile(
+                      peerId: peer.peerId,
+                      displayName: displayNameController.text,
+                      note: noteController.text,
+                    );
+                    navigator.pop();
+                  },
+                  child: const Text('Save contact'),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -38,7 +223,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('GlyphMesh'),
+            title: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.asset(
+                    'assets/nibiru.png',
+                    width: 28,
+                    height: 28,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Text('Nibiru'),
+              ],
+            ),
             actions: [
               IconButton(
                 onPressed: widget.controller.requestPermissions,
@@ -64,7 +263,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                     child: Column(
                       children: [
-                        _TopBar(state: state),
+                        _TopBar(
+                          state: state,
+                          onEditProfile: () => _showProfileEditor(state),
+                        ),
                         if (state.error != null) _ErrorBanner(message: state.error!),
                         const SizedBox(height: 12),
                         Expanded(
@@ -106,9 +308,13 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.state});
+  const _TopBar({
+    required this.state,
+    required this.onEditProfile,
+  });
 
   final AppState state;
+  final VoidCallback onEditProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -133,18 +339,18 @@ class _TopBar extends StatelessWidget {
             radius: 24,
             backgroundColor: Colors.white24,
             foregroundColor: Colors.white,
-            child: Text(
-              identity.alias.substring(0, 1).toUpperCase(),
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              child: Text(
+                identity.label.substring(0, 1).toUpperCase(),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
-          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  identity.alias,
+                  identity.label,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -152,13 +358,20 @@ class _TopBar extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$connectedCount connected | ${state.events.length} events',
+                  identity.about?.trim().isNotEmpty == true
+                      ? identity.about!
+                      : '$connectedCount connected | ${state.events.length} events',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Colors.white70,
                       ),
                 ),
               ],
             ),
+          ),
+          IconButton(
+            onPressed: onEditProfile,
+            icon: const Icon(Icons.edit_outlined, color: Colors.white),
+            tooltip: 'Edit profile',
           ),
           _QuickStat(label: 'Peer ID', value: identity.peerId),
         ],
@@ -317,11 +530,15 @@ class _ContactsSheet extends StatelessWidget {
     required this.peers,
     required this.onConnect,
     required this.onSync,
+    required this.onEdit,
+    required this.onCreate,
   });
 
   final List<PeerInfo> peers;
   final ValueChanged<PeerInfo> onConnect;
   final ValueChanged<PeerInfo> onSync;
+  final ValueChanged<PeerInfo> onEdit;
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -343,19 +560,38 @@ class _ContactsSheet extends StatelessWidget {
       });
 
     return SafeArea(
-      child: ListView.separated(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        itemCount: sortedPeers.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, index) {
-          final peer = sortedPeers[index];
-          return _PeerContactRow(
-            peer: peer,
-            onConnect: onConnect,
-            onSync: onSync,
-          );
-        },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: onCreate,
+                icon: const Icon(Icons.person_add_alt_1),
+                label: const Text('New contact'),
+              ),
+            ),
+          ),
+          Flexible(
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              itemCount: sortedPeers.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final peer = sortedPeers[index];
+                return _PeerContactRow(
+                  peer: peer,
+                  onConnect: onConnect,
+                  onSync: onSync,
+                  onEdit: onEdit,
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -366,11 +602,13 @@ class _PeerContactRow extends StatelessWidget {
     required this.peer,
     required this.onConnect,
     required this.onSync,
+    required this.onEdit,
   });
 
   final PeerInfo peer;
   final ValueChanged<PeerInfo> onConnect;
   final ValueChanged<PeerInfo> onSync;
+  final ValueChanged<PeerInfo> onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -387,19 +625,19 @@ class _PeerContactRow extends StatelessWidget {
             radius: 20,
             backgroundColor:
                 peer.isConnected ? const Color(0xFF163832) : const Color(0xFFE3ECE6),
-            foregroundColor: peer.isConnected ? Colors.white : const Color(0xFF163832),
-            child: Text(
-              peer.alias.substring(0, 1).toUpperCase(),
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              foregroundColor: peer.isConnected ? Colors.white : const Color(0xFF163832),
+              child: Text(
+                peer.label.substring(0, 1).toUpperCase(),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
-          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  peer.alias,
+                  peer.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -408,13 +646,20 @@ class _PeerContactRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  peer.isConnected ? 'Connected' : 'Nearby',
+                  peer.note?.trim().isNotEmpty == true
+                      ? peer.note!
+                      : (peer.isConnected ? 'Connected' : 'Nearby'),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: const Color(0xFF5C6F65),
                       ),
                 ),
               ],
             ),
+          ),
+          IconButton(
+            onPressed: () => onEdit(peer),
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Edit contact',
           ),
           TextButton(
             onPressed: () => onConnect(peer),
@@ -676,6 +921,8 @@ class _ComposerState extends State<_Composer> {
   @override
   Widget build(BuildContext context) {
     final canSendQuickly = _valueController.text.trim().isNotEmpty;
+    final sortedPeers = [...widget.peers]
+      ..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -707,31 +954,46 @@ class _ComposerState extends State<_Composer> {
             },
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 38,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: const Text('Group'),
-                    selected: _selectedTarget == 'G',
-                    onSelected: (_) => setState(() => _selectedTarget = 'G'),
-                  ),
-                ),
-                for (final peer in widget.peers.take(8))
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(peer.alias),
-                      selected: _selectedTarget == peer.peerId,
-                      onSelected: (_) => setState(() => _selectedTarget = peer.peerId),
-                    ),
-                  ),
-              ],
+          DropdownButtonFormField<String>(
+            initialValue: _selectedTarget,
+            decoration: InputDecoration(
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              labelText: 'Send to',
             ),
+            items: [
+              const DropdownMenuItem<String>(
+                value: 'G',
+                child: Text('Group'),
+              ),
+              ...sortedPeers.map(
+                (peer) => DropdownMenuItem<String>(
+                  value: peer.peerId,
+                  child: Text(peer.label),
+                ),
+              ),
+            ],
+            onChanged: (value) {
+              if (value == null) {
+                return;
+              }
+              setState(() {
+                _selectedTarget = value;
+              });
+            },
           ),
+          if (_selectedTarget != 'G')
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Selected contact: ${sortedPeers.firstWhere((peer) => peer.peerId == _selectedTarget, orElse: () => PeerInfo(peerId: _selectedTarget, alias: _selectedTarget, lastSeen: 0, transport: PeerTransport.relay)).label}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: const Color(0xFF5C6F65),
+                      ),
+                ),
+              ),
+            ),
           const SizedBox(height: 10),
           Row(
             children: [

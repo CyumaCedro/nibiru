@@ -10,7 +10,7 @@ class EventRepository {
   Future<void> initialize() async {
     _db ??= await openDatabase(
       p.join(await getDatabasesPath(), 'glyphmesh.db'),
-      version: 3,
+      version: 4,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE events(
@@ -32,7 +32,9 @@ class EventRepository {
             lastSyncAt INTEGER,
             transport TEXT NOT NULL DEFAULT 'bluetooth',
             address TEXT,
-            port INTEGER
+            port INTEGER,
+            displayName TEXT,
+            note TEXT
           )
         ''');
       },
@@ -46,6 +48,10 @@ class EventRepository {
           );
           await db.execute('ALTER TABLE peers ADD COLUMN address TEXT');
           await db.execute('ALTER TABLE peers ADD COLUMN port INTEGER');
+        }
+        if (oldVersion < 4) {
+          await db.execute('ALTER TABLE peers ADD COLUMN displayName TEXT');
+          await db.execute('ALTER TABLE peers ADD COLUMN note TEXT');
         }
       },
     );
@@ -112,6 +118,8 @@ class EventRepository {
             ),
             address: row['address'] as String?,
             port: row['port'] as int?,
+            displayName: row['displayName'] as String?,
+            note: row['note'] as String?,
           ),
         )
         .toList();

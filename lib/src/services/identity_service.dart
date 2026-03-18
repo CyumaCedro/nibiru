@@ -10,6 +10,8 @@ class IdentityService {
   static const _publicKeyKey = 'glyphmesh.publicKey';
   static const _privateKeyKey = 'glyphmesh.privateKey';
   static const _aliasKey = 'glyphmesh.alias';
+  static const _displayNameKey = 'glyphmesh.displayName';
+  static const _aboutKey = 'glyphmesh.about';
 
   IdentityService();
 
@@ -20,6 +22,8 @@ class IdentityService {
     final storedPublic = await _storage.read(key: _publicKeyKey);
     final storedPrivate = await _storage.read(key: _privateKeyKey);
     final storedAlias = await _storage.read(key: _aliasKey);
+    final storedDisplayName = await _storage.read(key: _displayNameKey);
+    final storedAbout = await _storage.read(key: _aboutKey);
 
     if (storedPublic != null && storedPrivate != null) {
       final peerId = (await MeshEvent.computeId(<String, dynamic>{
@@ -31,6 +35,8 @@ class IdentityService {
         privateKey: storedPrivate,
         alias: storedAlias ?? 'Nomad-$peerId',
         peerId: peerId,
+        displayName: storedDisplayName,
+        about: storedAbout,
       );
     }
 
@@ -53,6 +59,35 @@ class IdentityService {
       privateKey: privateKey,
       alias: alias,
       peerId: peerId,
+      displayName: null,
+      about: null,
+    );
+  }
+
+  Future<Identity> updateProfile({
+    required Identity identity,
+    required String displayName,
+    required String about,
+  }) async {
+    final normalizedDisplayName = displayName.trim();
+    final normalizedAbout = about.trim();
+    final nextAlias =
+        normalizedDisplayName.isEmpty ? 'Nomad-${identity.peerId}' : normalizedDisplayName;
+
+    await _storage.write(key: _aliasKey, value: nextAlias);
+    await _storage.write(
+      key: _displayNameKey,
+      value: normalizedDisplayName.isEmpty ? null : normalizedDisplayName,
+    );
+    await _storage.write(
+      key: _aboutKey,
+      value: normalizedAbout.isEmpty ? null : normalizedAbout,
+    );
+
+    return identity.copyWith(
+      alias: nextAlias,
+      displayName: normalizedDisplayName.isEmpty ? null : normalizedDisplayName,
+      about: normalizedAbout.isEmpty ? null : normalizedAbout,
     );
   }
 

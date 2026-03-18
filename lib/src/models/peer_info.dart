@@ -11,6 +11,8 @@ class PeerInfo {
     this.transport = PeerTransport.bluetooth,
     this.address,
     this.port,
+    this.displayName,
+    this.note,
   });
 
   final String peerId;
@@ -22,6 +24,11 @@ class PeerInfo {
   final PeerTransport transport;
   final String? address;
   final int? port;
+  final String? displayName;
+  final String? note;
+
+  String get label =>
+      (displayName != null && displayName!.trim().isNotEmpty) ? displayName!.trim() : alias;
 
   PeerInfo copyWith({
     String? peerId,
@@ -33,6 +40,8 @@ class PeerInfo {
     PeerTransport? transport,
     String? address,
     int? port,
+    String? displayName,
+    String? note,
   }) {
     return PeerInfo(
       peerId: peerId ?? this.peerId,
@@ -44,6 +53,8 @@ class PeerInfo {
       transport: transport ?? this.transport,
       address: address ?? this.address,
       port: port ?? this.port,
+      displayName: displayName ?? this.displayName,
+      note: note ?? this.note,
     );
   }
 
@@ -55,5 +66,7 @@ class PeerInfo {
         'transport': transport.name,
         'address': address,
         'port': port,
+        'displayName': displayName,
+        'note': note,
       };
 }

@@ -9,14 +9,14 @@ import 'services/permission_service.dart';
 import 'services/state_reducer.dart';
 import 'ui/home_screen.dart';
 
-class GlyphMeshApp extends StatefulWidget {
-  const GlyphMeshApp({super.key});
+class NibiruApp extends StatefulWidget {
+  const NibiruApp({super.key});
 
   @override
-  State<GlyphMeshApp> createState() => _GlyphMeshAppState();
+  State<NibiruApp> createState() => _NibiruAppState();
 }
 
-class _GlyphMeshAppState extends State<GlyphMeshApp> {
+class _NibiruAppState extends State<NibiruApp> {
   late final AppController _controller;
 
   @override
@@ -42,7 +42,7 @@ class _GlyphMeshAppState extends State<GlyphMeshApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'GlyphMesh',
+      title: 'Nibiru',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

@@ -4,5 +4,5 @@ import 'src/glyphmesh_app.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const GlyphMeshApp());
+  runApp(const NibiruApp());
 }

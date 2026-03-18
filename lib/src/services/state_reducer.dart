@@ -23,7 +23,7 @@ class StateReducer {
     final labels = <String, String>{
       selfAuthor: selfAlias,
       selfPeerId: selfAlias,
-      for (final peer in peers) peer.peerId: peer.alias,
+      for (final peer in peers) peer.peerId: peer.label,
       'G': 'Group',
     };
 
